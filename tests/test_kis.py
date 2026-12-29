@@ -79,6 +79,42 @@ def test_other_errors_are_not_retried():
     assert isinstance(out, RuntimeError) and len(calls) == 1 and slept == []
 
 
+MCI = '{"rt_cd":"1","msg_cd":"OPSQ0008","msg1":"호출 후처리(MCI전송) 오류 입니다."}'
+
+
+def _get(answers):
+    """토큰은 있다고 치고 조회만 가짜 응답으로 돌린다. (결과나 예외, 부른 횟수)"""
+    orig = K.time.sleep
+    try:
+        c, _, _ = _client([(200, OK)])
+        calls = []
+
+        def get(url, **kw):
+            calls.append(url)
+            return _Res(200, answers[min(len(calls), len(answers)) - 1])
+
+        c._session.get = get
+        try:
+            return c.index_price("0001"), len(calls)
+        except Exception as exc:
+            return exc, len(calls)
+    finally:
+        K.time.sleep = orig
+
+
+def test_mci_error_is_retried():
+    """2026-11-18 20:30 에 KIS 가 간헐적으로 낸 오류. 재시도하지 않아 168종목을 잃었다."""
+    got, n = _get([MCI, MCI, '{"rt_cd":"0","output":{"bstp_nmix_prpr":"5067.44"}}'])
+    assert got == {"bstp_nmix_prpr": "5067.44"} and n == 3, (got, n)
+    got, n = _get([MCI])                      # 계속 실패하면 4번에서 멈춘다
+    assert isinstance(got, RuntimeError) and n == 4, (got, n)
+
+
+def test_other_errors_still_fail_at_once():
+    got, n = _get(['{"rt_cd":"1","msg_cd":"OPSQ2001","msg1":"잘못된 입력"}'])
+    assert isinstance(got, K.KisError) and n == 1, (got, n)
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

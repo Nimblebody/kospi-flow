@@ -196,8 +196,8 @@ class KisClient:
 
             msg_cd = body.get("msg_cd", "")
             msg = body.get("msg1", "").strip()
-            # 초당 거래건수 초과 -> 잠시 쉬고 재시도
-            if msg_cd in ("EGW00201", "EGW00133"):
+            # 초당 거래건수 초과, KIS 내부 전송 오류(OPSQ0008, 간헐적) -> 잠시 쉬고 재시도
+            if msg_cd in ("EGW00201", "EGW00133", "OPSQ0008"):
                 last_exc = KisError(msg_cd, msg, tr_id)
                 time.sleep(1.0 + attempt)
                 continue
