@@ -158,6 +158,34 @@ def test_latest_stays_full_even_when_date_file_is_slimmed():
     _with_tmp_data(body)
 
 
+# ------------------------------------------------------------ 같은 날 다시 만들 때
+def _report(n: int, indices=("코스피", "코스닥"), sectors=1, stage="final") -> dict:
+    return {
+        "stage": stage,
+        "indices": [{"name": i} for i in indices],
+        "sectors": [{"name": "제약"}] * sectors,
+        "themes": [{"name": "반도체", "members_with_data": n}],
+    }
+
+
+def test_refresh_losses_catches_the_1118_overwrite():
+    """2026-11-18 20:30 갱신이 코스피·업종·종목 일부를 잃고 16:30 것을 덮어썼다."""
+    prev = _report(1757)
+    lost = store.refresh_losses(prev, _report(1388, indices=("코스닥",), sectors=0))
+    assert len(lost) == 3, lost
+    # 하나만 잃어도 잡는다
+    assert store.refresh_losses(prev, _report(1757, indices=("코스닥",)))
+    assert store.refresh_losses(prev, _report(1757, sectors=0))
+    assert store.refresh_losses(prev, _report(1388))
+
+
+def test_refresh_losses_lets_normal_refresh_through():
+    assert store.refresh_losses(None, _report(10)) == []              # 그날 첫 리포트
+    assert store.refresh_losses(_report(1727), _report(1700)) == []   # 실측 최대 정상 감소
+    assert store.refresh_losses(_report(1388, ("코스닥",), 0), _report(1757)) == []
+    assert store.refresh_losses(_report(1757), _report(300, stage="flash")) == []
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

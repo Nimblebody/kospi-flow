@@ -348,3 +348,11 @@ src/render.py 의 _png() 가 의존성 없이 그린 막대 두 개짜리 임시
 - [x] deploy-pages v5 · upload-pages-artifact v5 로 올림
       검증: 푸시로 도는 pages.yml 실행 성공
 - [ ] 다음 배포 실패 때 deploy_retry 가 실제로 통과하는지 확인
+
+## 20:30 갱신이 부실하면 덮어쓰지 않기
+
+- [x] `store.refresh_losses` 추가, `main.run` 에서 해설 호출 전에 확인하고 exit 1
+      검증: `python tests/test_store.py`, 가짜 수집으로 main.run 을 돌려 파일이 그대로인지 확인
+- [x] 2026-11-18 리포트를 16:32 판으로 복구
+      검증: 코스피 5,067.44 · 업종 38개 · 국내 해설 있음
+- [ ] 11/18 20:30 실행의 KIS 조회 실패 원인 확인 (Actions 로그)

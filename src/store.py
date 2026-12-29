@@ -79,6 +79,29 @@ def apply_retention() -> list[str]:
     return full
 
 
+# 같은 날 다시 만든 리포트의 테마 종목 수가 먼저 것의 이 비율 아래면 조회가 무더기로
+# 실패한 것으로 본다. 실측 81번 중 정상은 전부 0.98 이상, 사고가 난 11/18 만 0.79 였다.
+MIN_REFRESH_COVERAGE = 0.95
+
+
+def refresh_losses(prev: dict | None, cur: dict) -> list[str]:
+    """같은 날 먼저 만든 리포트보다 부실해진 점. 비어 있으면 덮어써도 된다."""
+    if not prev or prev.get("stage") != cur.get("stage"):
+        return []
+    lost = []
+    have = {i["name"] for i in cur.get("indices") or []}
+    gone = [i["name"] for i in prev.get("indices") or [] if i["name"] not in have]
+    if gone:
+        lost.append("지수 없음: " + ", ".join(gone))
+    if prev.get("sectors") and not cur.get("sectors"):
+        lost.append("업종 시세 없음")
+    a, b = (sum(t.get("members_with_data", 0) for t in r.get("themes") or [])
+            for r in (prev, cur))
+    if b < a * MIN_REFRESH_COVERAGE:
+        lost.append(f"테마 종목 수 {a} → {b}")
+    return lost
+
+
 def save_report(report: dict, *, make_latest: bool = True) -> Path:
     """전체본으로 저장하고, 보관 기간이 지난 과거분만 얇게 줄인다.
 

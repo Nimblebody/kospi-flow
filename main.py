@@ -350,6 +350,17 @@ def run(stage: str, date: str, *, use_sample: bool, do_notify: bool) -> dict:
         stock_sectors=stock_sectors,
     )
 
+    # 20:30 갱신에서 KIS 조회가 무더기로 실패하면 멀쩡한 16:30 리포트를 덮어쓰게 된다.
+    # 해설 비용을 쓰기 전에 멈추고 먼저 것을 그대로 둔다. (샘플은 비교할 상대가 아니다)
+    prev = store.load_report(iso_date)
+    lost = [] if use_sample else store.refresh_losses(prev, report)
+    if lost:
+        log.error(
+            "%s 리포트가 먼저 만든 것(%s)보다 부실해 저장하지 않습니다. %s",
+            iso_date, prev["collected_at"], " / ".join(lost),
+        )
+        sys.exit(1)
+
     # 왜 움직였나 (추정). 기사와 이 리포트를 함께 놓고 모델에게 묻는다.
     # 키가 없거나 실패하면 이 꼭지만 빠진다.
     try:
@@ -357,7 +368,7 @@ def run(stage: str, date: str, *, use_sample: bool, do_notify: bool) -> dict:
 
         # 같은 날 16:30 리포트가 있으면(20:30 확정 갱신) 수급이 크게 달라졌을 때만 다시 쓴다.
         report["explain"] = explainer.explain(
-            report, history, prev=store.load_report(iso_date))
+            report, history, prev=prev)
     except Exception as exc:
         log.warning("증시 해설 생성 실패(무시): %s", exc)
 
